@@ -1,7 +1,7 @@
 <OpenViBE-Scenario>
 	<FormatVersion>2</FormatVersion>
 	<Creator>OpenViBE Designer</Creator>
-	<CreatorVersion>2.2.0</CreatorVersion>
+	<CreatorVersion>3.6.0</CreatorVersion>
 	<Settings></Settings>
 	<Inputs></Inputs>
 	<Outputs></Outputs>
@@ -81,7 +81,7 @@
 				</Attribute>
 				<Attribute>
 					<Identifier>(0x8d21ff41, 0xdf6afe7e)</Identifier>
-					<Value>${Player_ScenarioDirectory}/signals/frequencyBandSelected.cfg</Value>
+					<Value>${Player_ScenarioDirectory}/signals/synthetic_frequencyBandSelected.cfg</Value>
 				</Attribute>
 				<Attribute>
 					<Identifier>(0xc46b3d00, 0x3e0454e1)</Identifier>
@@ -477,7 +477,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Filename</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/signals/concatenated_training.gdf</Value>
+					<Value>${Player_ScenarioDirectory}/signals/synthetic-mi-[2026.12.11-23.00.30]_EEG.gdf</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -520,7 +520,7 @@
 		</Box>
 		<Box>
 			<Identifier>(0x6be565e4, 0x29936a9c)</Identifier>
-			<Name>EEG chans</Name>
+			<Name>FC5;FC1;C3;CP5;CP1;FC2;FC6;C4;CP2;CP6</Name>
 			<AlgorithmClassIdentifier>(0x361722e8, 0x311574e8)</AlgorithmClassIdentifier>
 			<Inputs>
 				<Input>
@@ -539,7 +539,7 @@
 					<TypeIdentifier>(0x79a9edeb, 0x245d83fc)</TypeIdentifier>
 					<Name>Channel List</Name>
 					<DefaultValue>:</DefaultValue>
-					<Value>1:32</Value>
+					<Value>FC5;FC1;C3;CP5;CP1;FC2;FC6;C4;CP2;CP6</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>

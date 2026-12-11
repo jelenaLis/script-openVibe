@@ -1,7 +1,7 @@
 <OpenViBE-Scenario>
 	<FormatVersion>2</FormatVersion>
 	<Creator>OpenViBE Designer</Creator>
-	<CreatorVersion>2.2.0</CreatorVersion>
+	<CreatorVersion>3.6.0</CreatorVersion>
 	<Settings></Settings>
 	<Inputs></Inputs>
 	<Outputs></Outputs>
@@ -42,7 +42,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Filename to save configuration to</Name>
 					<DefaultValue>${Path_UserData}/my-classifier.xml</DefaultValue>
-					<Value>${Player_ScenarioDirectory}/signals/motor-imagery-bci-config-classifier.cfg</Value>
+					<Value>${Player_ScenarioDirectory}/signals/synthetic_classifier.cfg</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -850,7 +850,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Filename</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/signals/concatenated_training.gdf</Value>
+					<Value>${Player_ScenarioDirectory}/signals/synthetic-mi-[2026.12.11-23.00.30]_EEG.gdf</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -871,11 +871,11 @@
 			<Attributes>
 				<Attribute>
 					<Identifier>(0x1fa7a38f, 0x54edbe0b)</Identifier>
-					<Value>-320</Value>
+					<Value>-336</Value>
 				</Attribute>
 				<Attribute>
 					<Identifier>(0x207c9054, 0x3c841b63)</Identifier>
-					<Value>832</Value>
+					<Value>800</Value>
 				</Attribute>
 				<Attribute>
 					<Identifier>(0x4e7b798a, 0x183beafb)</Identifier>
@@ -966,7 +966,7 @@
 				</Attribute>
 				<Attribute>
 					<Identifier>(0x8d21ff41, 0xdf6afe7e)</Identifier>
-					<Value>${Player_ScenarioDirectory}/signals/frequencyBandSelected.cfg</Value>
+					<Value>${Player_ScenarioDirectory}/signals/synthetic_frequencyBandSelected.cfg</Value>
 				</Attribute>
 				<Attribute>
 					<Identifier>(0xc46b3d00, 0x3e0454e1)</Identifier>
@@ -1274,7 +1274,7 @@
 		</Box>
 		<Box>
 			<Identifier>(0x6be565e4, 0x29936a9d)</Identifier>
-			<Name>EEG chans</Name>
+			<Name>FC5;FC1;C3;CP5;CP1;FC2;FC6;C4;CP2;CP6</Name>
 			<AlgorithmClassIdentifier>(0x361722e8, 0x311574e8)</AlgorithmClassIdentifier>
 			<Inputs>
 				<Input>
@@ -1293,7 +1293,7 @@
 					<TypeIdentifier>(0x79a9edeb, 0x245d83fc)</TypeIdentifier>
 					<Name>Channel List</Name>
 					<DefaultValue>:</DefaultValue>
-					<Value>1:32</Value>
+					<Value>FC5;FC1;C3;CP5;CP1;FC2;FC6;C4;CP2;CP6</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -1489,6 +1489,17 @@
 			</Target>
 		</Link>
 		<Link>
+			<Identifier>(0x0234332e, 0x3afbdc92)</Identifier>
+			<Source>
+				<BoxIdentifier>(0x382d95f5, 0x62580dc3)</BoxIdentifier>
+				<BoxOutputIndex>1</BoxOutputIndex>
+			</Source>
+			<Target>
+				<BoxIdentifier>(0x6be565e4, 0x29936a9d)</BoxIdentifier>
+				<BoxInputIndex>0</BoxInputIndex>
+			</Target>
+		</Link>
+		<Link>
 			<Identifier>(0x03861736, 0x5e849f6d)</Identifier>
 			<Source>
 				<BoxIdentifier>(0x00001aa0, 0x00005f7c)</BoxIdentifier>
@@ -1507,17 +1518,6 @@
 			</Source>
 			<Target>
 				<BoxIdentifier>(0x588d7801, 0x046ccfd1)</BoxIdentifier>
-				<BoxInputIndex>0</BoxInputIndex>
-			</Target>
-		</Link>
-		<Link>
-			<Identifier>(0x0bf111c0, 0x046d20c2)</Identifier>
-			<Source>
-				<BoxIdentifier>(0x382d95f5, 0x62580dc3)</BoxIdentifier>
-				<BoxOutputIndex>1</BoxOutputIndex>
-			</Source>
-			<Target>
-				<BoxIdentifier>(0x6be565e4, 0x29936a9d)</BoxIdentifier>
 				<BoxInputIndex>0</BoxInputIndex>
 			</Target>
 		</Link>
@@ -1541,17 +1541,6 @@
 			<Target>
 				<BoxIdentifier>(0x5bdc6ef9, 0x5aa3869b)</BoxIdentifier>
 				<BoxInputIndex>0</BoxInputIndex>
-			</Target>
-		</Link>
-		<Link>
-			<Identifier>(0x394e8398, 0x4f1f4e75)</Identifier>
-			<Source>
-				<BoxIdentifier>(0x382d95f5, 0x62580dc3)</BoxIdentifier>
-				<BoxOutputIndex>2</BoxOutputIndex>
-			</Source>
-			<Target>
-				<BoxIdentifier>(0x00006f35, 0x00001cd0)</BoxIdentifier>
-				<BoxInputIndex>1</BoxInputIndex>
 			</Target>
 		</Link>
 		<Link>
@@ -1585,6 +1574,17 @@
 			<Target>
 				<BoxIdentifier>(0x38f7f16e, 0x716e5784)</BoxIdentifier>
 				<BoxInputIndex>0</BoxInputIndex>
+			</Target>
+		</Link>
+		<Link>
+			<Identifier>(0x65b12137, 0x38f73842)</Identifier>
+			<Source>
+				<BoxIdentifier>(0x382d95f5, 0x62580dc3)</BoxIdentifier>
+				<BoxOutputIndex>2</BoxOutputIndex>
+			</Source>
+			<Target>
+				<BoxIdentifier>(0x00006f35, 0x00001cd0)</BoxIdentifier>
+				<BoxInputIndex>1</BoxInputIndex>
 			</Target>
 		</Link>
 		<Link>

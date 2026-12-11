@@ -1,0 +1,18 @@
+<OpenViBE-Scenario>
+	<FormatVersion>2</FormatVersion>
+	<Creator>OpenViBE Designer</Creator>
+	<CreatorVersion>3.6.0</CreatorVersion>
+	<Settings></Settings>
+	<Inputs></Inputs>
+	<Outputs></Outputs>
+	<Boxes></Boxes>
+	<Links></Links>
+	<Comments></Comments>
+	<Metadata>
+		<Entry>
+			<Identifier>(0x6d7d145b, 0x1f47af83)</Identifier>
+			<Type>(0x3bcce5d2, 0x43f2d968)</Type>
+			<Data>[{"boxIdentifier":"(0xffffffff, 0xffffffff)","childCount":1,"height":1,"identifier":"(0x6744ef5f, 0x186453c4)","name":"Default window","parentIdentifier":"(0xffffffff, 0xffffffff)","type":1,"width":1},{"boxIdentifier":"(0xffffffff, 0xffffffff)","childCount":1,"identifier":"(0x262e7e57, 0x268fc011)","index":0,"name":"Default tab","parentIdentifier":"(0x6744ef5f, 0x186453c4)","type":2},{"boxIdentifier":"(0xffffffff, 0xffffffff)","childCount":0,"identifier":"(0x1310d7c0, 0x16384b96)","index":0,"name":"Empty","parentIdentifier":"(0x262e7e57, 0x268fc011)","type":0}]</Data>
+		</Entry>
+	</Metadata>
+</OpenViBE-Scenario>

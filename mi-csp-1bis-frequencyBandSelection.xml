@@ -1,7 +1,7 @@
 <OpenViBE-Scenario>
 	<FormatVersion>2</FormatVersion>
 	<Creator>OpenViBE Designer</Creator>
-	<CreatorVersion>2.2.0</CreatorVersion>
+	<CreatorVersion>3.6.0</CreatorVersion>
 	<Settings></Settings>
 	<Inputs></Inputs>
 	<Outputs></Outputs>
@@ -98,7 +98,7 @@
 		<Box>
 			<Identifier>(0x000047f2, 0x00004d1f)</Identifier>
 			<Name>Frequency Band Selection</Name>
-			<AlgorithmClassIdentifier>(0x5dc4f669, 0xd3fd4d64)</AlgorithmClassIdentifier>
+			<AlgorithmClassIdentifier>(0x5dc4f669, 0xd3fd4d63)</AlgorithmClassIdentifier>
 			<Inputs>
 				<Input>
 					<TypeIdentifier>(0x5ba36127, 0x195feae1)</TypeIdentifier>
@@ -169,7 +169,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Output config filename</Name>
 					<DefaultValue>${Player_ScenarioDirectory}/frequencyBandSelected.cfg</DefaultValue>
-					<Value>${Player_ScenarioDirectory}/signals/frequencyBandSelected.cfg</Value>
+					<Value>${Player_ScenarioDirectory}/signals/synthetic_frequencyBandSelected.cfg</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 			</Settings>
@@ -452,7 +452,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Filename</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/signals/concatenated_training.gdf</Value>
+					<Value>${Player_ScenarioDirectory}/signals/synthetic-mi-[2026.12.11-23.00.30]_EEG.gdf</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>

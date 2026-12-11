@@ -1479,7 +1479,7 @@
 		<Box>
 			<Identifier>(0x7336bd23, 0x72e0178c)</Identifier>
 			<Name>bias classifier adapt</Name>
-			<AlgorithmClassIdentifier>(0x5dc4f669, 0xd3fd4d64)</AlgorithmClassIdentifier>
+			<AlgorithmClassIdentifier>(0x5dc4f669, 0xd3fd4d63)</AlgorithmClassIdentifier>
 			<Inputs>
 				<Input>
 					<TypeIdentifier>(0x6f752dd0, 0x082a321e)</TypeIdentifier>

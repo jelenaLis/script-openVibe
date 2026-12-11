@@ -2,4 +2,6 @@
 signals/
 *.cfg
 *.csv
-*.npz
+*.npz.openvibe-python/
+__pycache__/
+.openvibe-python/
