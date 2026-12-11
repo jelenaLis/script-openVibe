@@ -1,114 +1,80 @@
-import numpy
-from Tkinter import *
+# Original code: Jelena Mladenovic & Jeremy Frey
+# OpenViBE 3.x / Python 3 migration. Run inside Python 3 scripting.
+import tkinter as tk
 
-# Code: Jelena Mladenovic & Jeremy Frey
-
-# ripoff from the regular version, here only one channel shown, keep parameters but do not use maxValue
-# TODO: merge with regular...
 
 class MyOVBox(OVBox):
-   def __init__(self):
-      OVBox.__init__(self)
-      self.channelCount = 0
-      self.samplingFrequency = 0
-      self.epochSampleCount = 0
-      self.minValue = 0
-      self.startTime = 0.
-      self.endTime = 0.
-      self.dimensionSizes = list()
-      self.dimensionLabels = list()
-      self.timeBuffer = list()
-      self.signalBuffer = None
-      self.signalHeader = None
-      self.windowTitle = "Control channel"
+    def __init__(self):
+        OVBox.__init__(self)
+        self.GUImaster = None
+        self.lastSentEndTime = 0.0
+        self.sentSamples = 0
+        self.headerSent = False
+        self.closed = False
 
-   # this time we also re-define the initialize method to directly prepare the header and the first data chunk
-   def initialize(self):
-      # one channel for min, another for max
-      self.channelCount = 1
-           
-      # settings are retrieved in the dictionary
-      self.samplingFrequency = int(self.setting['Sampling frequency'])
-      self.epochSampleCount = int(self.setting['Generated epoch sample count'])
-      self.minValue = float(self.setting['min value'])
-      self.maxValue = float(self.setting['max value'])
-      # retrieve window title in any
-      if ("window title" in self.setting) and (self.setting['window title'] != ""):
-         self.windowTitle = self.setting['window title']
-         
-      #creation of the signal header
-      self.dimensionLabels.append('Min value')
-      self.dimensionLabels.append('Max value')     
-      self.dimensionLabels += self.epochSampleCount*['']
-      self.dimensionSizes = [self.channelCount, self.epochSampleCount]
-      self.signalHeader = OVSignalHeader(0., 0., self.dimensionSizes, self.dimensionLabels, self.samplingFrequency)
-      self.output[0].append(self.signalHeader)
+    def initialize(self):
+        self.samplingFrequency = int(self.setting['Sampling frequency'])
+        self.epochSampleCount = int(self.setting['Generated epoch sample count'])
+        self.minValue = float(self.setting['min value'])
+        self.maxValue = float(self.setting['max value'])
+        self.windowTitle = self.setting.get('window title') or 'Control channel'
+        if self.samplingFrequency <= 0 or self.epochSampleCount <= 0:
+            raise ValueError('Sampling frequency and epoch sample count must be positive')
+        if self.maxValue < self.minValue:
+            raise ValueError('max value must be >= min value')
 
-      #creation of the first signal chunk
-      self.endTime = 1.*self.epochSampleCount/self.samplingFrequency
-      self.signalBuffer = numpy.zeros((self.channelCount, self.epochSampleCount))
-      self.updateTimeBuffer()
-      self.updateSignalBuffer()
-      
-      #gui
-      paramInterval = (self.maxValue - self.minValue) / 5 # for slider graduation, 10th of min-max range
-      self.GUImaster = Tk()
-      self.GUImaster.title(self.windowTitle)
-      # compute range
-      range_values = abs(self.maxValue - self.minValue)
-      # then median
-      medium = range_values/2
-      # to widen range we substract/add median to min/max
-      bottom = self.minValue - medium
-      top = self.maxValue + medium
-      
-      self.GUISliderMin = Scale(self.GUImaster, label='Value', length=800, from_=bottom, to=top, resolution = 0.001, orient=HORIZONTAL, tickinterval=paramInterval)
-      self.GUISliderMin.pack()
- 
-      self.GUISliderMin.set(self.minValue)
+        # Preserve the original expanded range and 0.001 slider resolution.
+        span = self.maxValue - self.minValue
+        self.GUImaster = tk.Tk()
+        self.GUImaster.title(self.windowTitle)
+        self.GUImaster.protocol('WM_DELETE_WINDOW', self.closeGUI)
+        self.GUISliderMin = tk.Scale(
+            self.GUImaster, label='Value', length=800,
+            from_=self.minValue - span / 2, to=self.maxValue + span / 2,
+            resolution=0.001, orient=tk.HORIZONTAL, tickinterval=span / 5)
+        self.GUISliderMin.pack()
+        self.GUISliderMin.set(self.minValue)
+        self.GUImaster.update_idletasks()
+        self.output[0].append(OVSignalHeader(
+            0.0, 0.0, [1, self.epochSampleCount],
+            ['Min value'] + [''] * self.epochSampleCount,
+            self.samplingFrequency))
+        self.headerSent = True
 
-   def updateFromGUI(self):
-     self.minValue = self.GUISliderMin.get()
-     
-   def updateStartTime(self):
-      self.startTime += 1.*self.epochSampleCount/self.samplingFrequency
+    def closeGUI(self):
+        # Keep producing the last slider value until the scenario stops.
+        if not self.closed and self.GUImaster is not None:
+            self.minValue = float(self.GUISliderMin.get())
+            self.closed = True
+            self.GUImaster.destroy()
+            self.GUImaster = None
+            print('mono_gui: window closed; holding last value until scenario stops')
 
-   def updateEndTime(self):
-      self.endTime = float(self.startTime + 1.*self.epochSampleCount/self.samplingFrequency)
+    def process(self):
+        if not self.headerSent:
+            return
+        now = self.getCurrentTime()
+        # Finish every elapsed epoch using the previously sampled GUI value.
+        # Do not retroactively assign a newly observed value to elapsed epochs.
+        while (self.sentSamples + self.epochSampleCount) / self.samplingFrequency <= now:
+            start = self.sentSamples / self.samplingFrequency
+            self.sentSamples += self.epochSampleCount
+            end = self.sentSamples / self.samplingFrequency
+            self.output[0].append(OVSignalBuffer(
+                start, end, [float(self.minValue)] * self.epochSampleCount))
+            self.lastSentEndTime = end
+        if not self.closed and self.GUImaster is not None:
+            self.GUImaster.update()
+            if not self.closed:
+                self.minValue = float(self.GUISliderMin.get())
 
-   def updateTimeBuffer(self):
-      self.timeBuffer = numpy.arange(self.startTime, self.endTime, 1./self.samplingFrequency)
+    def uninitialize(self):
+        if self.headerSent:
+            end = self.lastSentEndTime
+            self.output[0].append(OVSignalEnd(end, end))
+        if self.GUImaster is not None:
+            self.GUImaster.destroy()
+            self.GUImaster = None
 
-   def updateSignalBuffer(self):
-      self.signalBuffer[0,:] = self.minValue
-
-   def sendSignalBufferToOpenvibe(self):
-      start = self.timeBuffer[0]
-      end = self.timeBuffer[-1] + 1./self.samplingFrequency
-      bufferElements = self.signalBuffer.reshape(self.channelCount*self.epochSampleCount).tolist()
-      self.output[0].append( OVSignalBuffer(start, end, bufferElements) )
-
-   # the process is straightforward
-   def process(self):
-      start = self.timeBuffer[0]
-      end = self.timeBuffer[-1]
-      if self.getCurrentTime() >= end:
-         # update GUI
-         self.GUImaster.update()
-         # retrieve values
-         self.updateFromGUI()
-         # deal with data
-         self.sendSignalBufferToOpenvibe()
-         self.updateStartTime()
-         self.updateEndTime()
-         self.updateTimeBuffer()
-         self.updateSignalBuffer()
-
-   # this time we also re-define the uninitialize method to output the end chunk.
-   def uninitialize(self):
-      end = self.timeBuffer[-1]
-      self.output[0].append(OVSignalEnd(end, end))
-      # detroy GUI
-      self.GUImaster.destroy()
 
 box = MyOVBox()
