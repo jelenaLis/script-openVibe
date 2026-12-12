@@ -99,12 +99,22 @@ belonging to another participant or experiment.
 
 ## Starting an online run
 
-1. Open the appropriate OpenViBE scenario.
-2. Start the scenario in OpenViBE Designer.
-3. Launch Tux Racer with tux-bci.
-4. Wait for the LSL connection.
+1. Launch Tux Racer with tux-bci.
+2. Leave Tux Racer in the menu.
+3. Open and start the appropriate OpenViBE scenario.
+4. Wait for "Connected to: Tuxracer channels: 1".
 5. Select the appropriate character and BCI course.
 6. Start the run.
+
+IMPORTANT: Tux Racer must be running before the
+OpenViBE scenario is started. Otherwise, the LSL
+stimulation reader may fail during initialization.
+OpenViBE may continue running without receiving trial
+markers, leaving Tux unable to respond to classifier
+commands.
+
+If this happens, stop and restart the OpenViBE
+scenario after launching Tux Racer.
 
 The tux-bci launcher must enable the hyperplane LSL
 input stream and Tux Racer stimulation markers.
@@ -157,8 +167,9 @@ of feedback manipulation.
 - [x] Separate calibration and experimental characters
 - [x] Stable terrain rendering
 - [x] Improved inter-trial physical centring
-- [ ] Positive feedback bias validation
-- [ ] Negative feedback bias validation
+- [x] Online steering with feedback adaptation enabled
+- [ ] Quantitative positive feedback bias validation
+- [ ] Quantitative negative feedback bias validation
 - [ ] Run-level performance computation validation
 - [ ] Leakage-free trial-level cross-validation
 - [ ] Real EEG acquisition and online validation
