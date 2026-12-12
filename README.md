@@ -1,3 +1,177 @@
+# TuxFlow BCI Experiment — Modern Implementation
+
+This branch migrates the original TuxFlow experimental
+pipeline to OpenViBE 3.6 and a modern version of
+Extreme Tux Racer, while retaining the original
+experimental principles and feedback bias mechanism.
+
+## Modern environment
+
+- Ubuntu 24.04 LTS
+- OpenViBE 3.6.0
+- Python 3.12
+- NumPy, SciPy and pylsl
+- Extreme Tux Racer 0.8.4 with BCI modifications
+- Direct LSL communication between OpenViBE and Tux Racer
+- LSL2Joy is no longer required
+
+Tux Racer repository:
+https://github.com/jelenaLis/tux-bci-modern
+
+Tux Racer branch: bci-calibration
+Validated Tux Racer version: v0.4-calibration-experiment
+
+## Experimental conditions
+
+Two dedicated characters and courses are available:
+
+- Calibration Tux: translucent light-blue character,
+  associated with the BCI Calibration course.
+- Experimental Tux: opaque blue character,
+  associated with the BCI Original course.
+
+Both courses use the historical BCI task structure.
+Calibration uses sham feedback, whereas experimental
+runs use classifier-driven feedback.
+
+## Main OpenViBE scenarios
+
+| Step | Scenario | Purpose |
+|---|---|---|
+| 0 | mi-csp-0-signal-monitoring.xml | EEG monitoring |
+| 1 | mi-csp-1-acquisition.xml | Real EEG calibration |
+| 1bis | mi-csp-1bis-frequencyBandSelection.xml | Frequency selection |
+| 2 | mi-csp-2-train-CSP.xml | CSP training |
+| 3 | mi-csp-3-classifier-trainer.xml | SVM training |
+| 4 | mi-csp-4-online_noadapt_fix.xml | Unbiased feedback |
+| 4 | mi-csp-4-online_adapt_positif_fix.xml | Positive feedback bias |
+| 4 | mi-csp-4-online_adapt_negatif_fix.xml | Negative feedback bias |
+
+The real EEG scenarios require further hardware validation.
+Differences between historical and _fix variants remain
+to be reviewed before finalizing the experimental pipeline.
+
+## Synthetic EEG validation pipeline
+
+Synthetic EEG allows testing the complete BCI pipeline
+without an EEG amplifier or human participant.
+
+Run the scenarios in the following order:
+
+1. mi-csp-1-acquisition-synthetic.xml
+2. mi-csp-1bis-frequencyBandSelection.xml
+3. mi-csp-2-train-CSP.xml
+4. mi-csp-3-classifier-trainer.xml
+5. cross_mi-csp-5-replay-synthetic.xml
+6. mi-csp-4-online-synthetic.xml
+
+The replay scenario is used for offline technical
+verification and is not required for every experimental run.
+
+Frequency selection, CSP and classifier training scenarios
+are shared with the real EEG pipeline. Input recordings,
+channel selection and configuration paths must be set
+appropriately.
+
+### Synthetic EEG characteristics
+
+- Sampling frequency: 500 Hz
+- Ten EEG channels
+- Simulated mu activity between 10 and 14 Hz
+- Contralateral ERD at C3 and C4
+- Motor imagery state controlled by Tux Racer markers
+- Implemented in synthetic_mi_tux.py
+
+Synthetic recordings are intended for technical validation,
+not for evaluating human BCI performance.
+
+### Synthetic configuration files
+
+The validated synthetic pipeline uses:
+
+- signals/synthetic_frequencyBandSelected.cfg
+- signals/csp-spatial-filter.cfg
+- signals/synthetic_classifier.cfg
+
+The CSP configuration is currently shared by name with
+the real EEG pipeline. Avoid overwriting configurations
+belonging to another participant or experiment.
+
+## Starting an online run
+
+1. Open the appropriate OpenViBE scenario.
+2. Start the scenario in OpenViBE Designer.
+3. Launch Tux Racer with tux-bci.
+4. Wait for the LSL connection.
+5. Select the appropriate character and BCI course.
+6. Start the run.
+
+The tux-bci launcher must enable the hyperplane LSL
+input stream and Tux Racer stimulation markers.
+
+## Feedback bias configuration
+
+Feedback manipulation is implemented in
+ov_bias_adapt_classifier_vidaurre.py.
+
+The following settings isolate the feedback bias mechanism:
+
+| Setting | Unbiased | Positive | Negative |
+|---|---|---|---|
+| Center | false | false | false |
+| Adapt | false | true | true |
+| Bias negative | false | false | true |
+| Fake output | false | false | false |
+| Performance computations | false | false | false |
+
+These settings are intended for technical validation.
+They do not yet constitute the final participant protocol.
+
+For sham calibration, Fake output is enabled.
+
+The original beta CDF feedback transformation is retained,
+with fixed shift parameters of 0.33.
+
+The Python box produces four channels:
+
+1. orig_classifier
+2. centered_classifier
+3. biaised_classifier
+4. enabled_classifier
+
+Only the fourth channel is used for steering Tux Racer.
+The original classifier output is retained independently
+of feedback manipulation.
+
+## Validation status
+
+- [x] OpenViBE 3.6 Python runtime
+- [x] Direct LSL communication with Tux Racer
+- [x] Synthetic EEG acquisition
+- [x] Sham calibration feedback
+- [x] Frequency band selection
+- [x] CSP training
+- [x] SVM training
+- [x] Offline synthetic classifier replay
+- [x] Real-time synthetic unbiased feedback
+- [x] Separate calibration and experimental characters
+- [x] Stable terrain rendering
+- [x] Improved inter-trial physical centring
+- [ ] Positive feedback bias validation
+- [ ] Negative feedback bias validation
+- [ ] Run-level performance computation validation
+- [ ] Leakage-free trial-level cross-validation
+- [ ] Real EEG acquisition and online validation
+- [ ] SOFA integration
+- [ ] Participant pilot study
+
+## Historical documentation
+
+The following section preserves the original TuxFlow
+experimental documentation for reproducibility.
+
+---
+
 Running the tuxflow experiment, (sometimes) biasing the classifier output to boost flow with a Tux racer game.
 
 # How-to Tux2
