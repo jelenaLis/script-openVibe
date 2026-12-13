@@ -41,6 +41,20 @@ class Manager:
                 raise ValueError(f'Invalid covariate: {name}')
         self.digest = hashlib.sha256(dump(self.protocol).encode()).hexdigest()
         self.directory = Path(directory).resolve()
+
+        self.eeg_directory = Path(
+            os.environ.get(
+                'TUX3_EEG_DIR',
+                str(ROOT / 'signals/real-eeg')
+            )
+        ).resolve()
+
+        self.questionnaire_directory = Path(
+            os.environ.get(
+                'TUX3_QUESTIONNAIRE_DIR',
+                str(ROOT / 'signals/questionnaires')
+            )
+        ).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.directory / 'participants.sqlite', timeout=30)
         self.db.row_factory = sqlite3.Row
@@ -78,10 +92,12 @@ class Manager:
             raise ValueError('Invalid participant identifier')
         with self.db:
             self.db.execute('INSERT INTO participants(id,created_at) VALUES (?,?)',(pid,now()))
-            for name in ('calibration','questionnaires','experiment'):
-                (self.directory / pid / name).mkdir(parents=True,exist_ok=True)
+            for name in ('calibration','experiment'):
+                (self.eeg_directory / pid / name).mkdir(parents=True,exist_ok=True)
             self.event(pid,'REGISTERED')
-        print(f'Registered {pid}: {self.directory / pid}')
+        print(f'Registered {pid}')
+        print(f'EEG directory: {self.eeg_directory / pid}')
+        print(f'Registry: {self.directory / "participants.sqlite"}')
 
     def scores(self,pid,path):
         if self.get(pid)['proposed_group'] is not None:
@@ -253,7 +269,7 @@ def main():
     commands=parser.add_subparsers(dest='command',required=True)
     for name in ('register','scores','allocate','status'):
         p=commands.add_parser(name); p.add_argument('participant')
-        if name=='scores': p.add_argument('metrics')
+        if name=='scores': p.add_argument('metrics', nargs='?')
         if name=='status':
             p.add_argument('status',choices=['ALLOCATED','IN_PROGRESS','COMPLETED','TECHNICAL_FAILURE','WITHDRAWN'])
             p.add_argument('--reason',required=True)
@@ -262,7 +278,40 @@ def main():
     manager=Manager(args.config,args.directory)
     try:
         if args.command=='register': manager.register(args.participant)
-        elif args.command=='scores': manager.scores(args.participant,args.metrics)
+        elif args.command=='scores':
+            manager.get(args.participant)
+
+            metrics = args.metrics
+
+            if metrics is None:
+                calibration = (
+                    manager.eeg_directory
+                    / args.participant
+                    / 'calibration'
+                )
+
+                required = [
+                    calibration / 'concatenated_training_metrics.xml',
+                    calibration / 'frequencyBandSelected.cfg',
+                    calibration / 'csp-spatial-filter.cfg',
+                    calibration / 'motor-imagery-bci-config-classifier.cfg',
+                    calibration / 'cross_validation/calibration-completed.txt'
+                ]
+
+                missing = [
+                    str(path) for path in required
+                    if not path.is_file() or path.stat().st_size == 0
+                ]
+
+                if missing:
+                    raise ValueError(
+                        'Calibration incomplete: '
+                        + ', '.join(missing)
+                    )
+
+                metrics = str(required[0])
+
+            manager.scores(args.participant, metrics)
         elif args.command=='allocate': manager.allocate(args.participant)
         elif args.command=='status': manager.status(args.participant,args.status,args.reason)
         else:
