@@ -12,6 +12,7 @@ import statistics
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
+from personality import Personality
 
 ROOT = Path(__file__).resolve().parents[2]
 os.umask(0o077)
@@ -107,23 +108,36 @@ class Manager:
         cp, confidence = (float(root.findtext(k) or 'nan') for k in ('accuracy','confidence'))
         if not all(math.isfinite(v) and 0 <= v <= 1 for v in (cp,confidence)):
             raise ValueError('Invalid calibration metrics')
-        values = {'cp':cp}
-        print(f'CP: {cp:.2%}; voting confidence: {confidence:.2%}')
-        for name,spec in self.cov.items():
-            if name == 'cp': continue
-            while True:
-                try:
-                    value = float(input(f"{spec['label']} [{spec['min']}–{spec['max']}]: "))
-                    if math.isfinite(value) and spec['min'] <= value <= spec['max']:
-                        values[name] = value
-                        break
-                except ValueError:
-                    pass
-                print('Invalid score')
+        self.db.execute('BEGIN IMMEDIATE')
+
         with self.db:
-            result = self.db.execute("UPDATE participants SET scores=?,confidence=?,calibration_path=?,status='READY_FOR_ALLOCATION' WHERE id=? AND proposed_group IS NULL",(dump(values),confidence,str(path),pid))
-            if result.rowcount != 1: raise ValueError('Baseline locked')
-            self.event(pid,'BASELINE_SCORES_SAVED',{'scores':values,'metrics_path':str(path),'confidence':confidence})
+            values = {
+                'cp': cp,
+                **self.personality.get(pid)
+            }
+
+            result = self.db.execute(
+                "UPDATE participants SET scores=?,confidence=?,"
+                "calibration_path=?,status='READY_FOR_ALLOCATION' "
+                "WHERE id=? AND proposed_group IS NULL",
+                (dump(values),confidence,str(path),pid)
+            )
+
+            if result.rowcount != 1:
+                raise ValueError('Baseline locked')
+
+            self.event(pid,'BASELINE_SCORES_SAVED',{
+                'scores':values,
+                'metrics_path':str(path),
+                'confidence':confidence
+            })
+
+        print(f'CP: {cp:.2%}; voting confidence: {confidence:.2%}')
+
+        for name,spec in self.cov.items():
+            if name != 'cp':
+                print(f"{spec['label']}: {values[name]:.2f}")
+
         print('Baseline saved')
 
     def project(self,rows,current,group):
@@ -274,9 +288,25 @@ def main():
             p.add_argument('status',choices=['ALLOCATED','IN_PROGRESS','COMPLETED','TECHNICAL_FAILURE','WITHDRAWN'])
             p.add_argument('--reason',required=True)
     commands.add_parser('history')
+
+    personality = commands.add_parser('personality')
+    actions = personality.add_subparsers(
+        dest='personality_action', required=True
+    )
+
+    for action in ('enter','edit','show'):
+        sub = actions.add_parser(action)
+        sub.add_argument('participant')
+
+    actions.add_parser('list')
+    actions.add_parser('export')
+
+    sub = actions.add_parser('import')
+    sub.add_argument('filename')
     args=parser.parse_args()
     manager=Manager(args.config,args.directory)
     try:
+        manager.personality = Personality(manager)
         if args.command=='register': manager.register(args.participant)
         elif args.command=='scores':
             manager.get(args.participant)
@@ -312,6 +342,23 @@ def main():
                 metrics = str(required[0])
 
             manager.scores(args.participant, metrics)
+        elif args.command=='personality':
+            module = manager.personality
+            action = args.personality_action
+
+            if action == 'enter':
+                module.enter(args.participant)
+            elif action == 'edit':
+                module.enter(args.participant, edit=True)
+            elif action == 'show':
+                module.show(args.participant)
+            elif action == 'list':
+                module.list()
+            elif action == 'import':
+                module.import_csv(args.filename)
+            elif action == 'export':
+                module.export()
+
         elif args.command=='allocate': manager.allocate(args.participant)
         elif args.command=='status': manager.status(args.participant,args.status,args.reason)
         else:
