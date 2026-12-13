@@ -169,7 +169,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Output config filename</Name>
 					<DefaultValue>${Player_ScenarioDirectory}/../../frequencyBandSelected.cfg</DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../signals/real-eeg/frequencyBandSelected.cfg</Value>
+					<Value>${User_FrequencyConfig}</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 			</Settings>
@@ -452,7 +452,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Filename</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../signals/real-eeg/concatenated_training.gdf</Value>
+					<Value>${User_Signal}</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>

@@ -1,130 +1,54 @@
-# Aggregates crossvalidation results
-# jtlindgren feb2015
+source('openvibe-common.R')
+if(!requireNamespace('XML',quietly=TRUE)) stop('Install R package XML')
+need(file.path(cvDir,'fold_info.RData')); load(file.path(cvDir,'fold_info.RData'))
+if(length(folds)!=1L) stop('Expected one participant')
+f <- folds[[1]]; need(c(f$predictionFiles,f$classoutputFiles))
+out <- file.path(dataDir,'concatenated_training_metrics.xml'); fresh(out)
 
-# clean memory
-#$rm(list=ls())
+# Validate every fold before aggregation.
+validated <- lapply(seq_along(f$testFiles), function(i) {
+    validateReplay(
+        f$testFiles[i],
+        f$predictionFiles[i],
+        f$classoutputFiles[i],
+        classes=f$classes,
+        expectedVotes=33L
+    )
+})
 
-# the one external dependency
-require(XML)
+mat <- do.call(rbind, validated)
+mat <- mat[order(mat$time), , drop=FALSE]
 
-# meta info as during fold creation
-g_ResultsFile<-"cross_valid/fold_info.RData";
+# Compare all out-of-fold predictions with original MI trials.
+original <- readTrials(
+    file.path(dataDir, "concatenated_training.csv"),
+    classes=f$classes
+)
 
-# will output there metrics related to the datasets, e.g. accuracy and class output
-# NB: meant for one dataset
-outputFile<-"signals/concatenated_training_metrics.xml"
-
-#### should be nothing to modify below this
-
-if (file.exists(outputFile)) {
-    stop(sprintf("Output file [%s] already exists, abort to prevent overwrite.\n", outputFile))
+if (nrow(mat) != nrow(original)) {
+    stop("Incomplete out-of-fold predictions")
 }
 
-load(file=g_ResultsFile);
-
-accuracies<-rep(0,length(folds));
-confidences<-rep(0,length(folds));
-# will hold mean per class across folds for each (i.e. here, 1) dataset
-meansA<-rep(0,length(folds));
-meansB<-rep(0,length(folds));
-
-for(dsetIdx in 1:length(folds))
-{
-	cat("Dataset [", folds[[dsetIdx]]$signalFile, "]...\n");
-	
-	for(foldIdx in 1:length(folds[[dsetIdx]]$predictionFiles))
-	{
-		# data about classification
-		fn<-folds[[dsetIdx]]$predictionFiles[foldIdx];
-		dat<-read.table(fn, sep=",")
-		if(foldIdx==1) {
-			mat<-dat;
-		} else {
-			mat<-rbind(mat,dat);
-		}
-		
-		# data about classification
-		fn<-folds[[dsetIdx]]$classoutputFiles[foldIdx];
-                # retrieve median output for class A (left) and B (right)
-		classA <- as.numeric(xmlValue(xmlRoot(xmlParse(file=fn))[["classA"]][["classification"]]))
-		classB <- as.numeric(xmlValue(xmlRoot(xmlParse(file=fn))[["classB"]][["classification"]]))
-		if(foldIdx==1) {
-			classAs<-c(classA);
-			classBs<-c(classB);
-		} else {
-			classAs<-c(classAs, classA);
-			classBs<-c(classBs, classB);
-		}
-	}
-
-	classes<-folds[[dsetIdx]]$classes;
-	conf<-matrix(data=0,nrow=length(classes),ncol=length(classes));
-	confid<-matrix(data=0,nrow=dim(mat)[1],ncol=1);
-	#overConfidence<-matrix(data=0,nrow=dim(mat)[1]);
-	for(i in 1:dim(mat)[1]) {
-		targetClass<-which(classes==mat[i,2]);
-		predictedClass<-which(classes==mat[i,3]);
-		
-		confid[i] <- mat[i,4] / mat[i,5];
-	
-		conf[targetClass,predictedClass] <- conf[targetClass,predictedClass]+1;
-	}
-
-	normConf<-conf;
-	for(i in 1:length(classes)) {
-		normConf[i,]<-normConf[i,]/sum(normConf[i,])
-	}
-
-	confidences[dsetIdx]<-mean(confid);
-	accuracies[dsetIdx]<-sum(diag(conf))/sum(conf);
-	meansA[dsetIdx]<-mean(classAs);
-	meansB[dsetIdx]<-mean(classBs);
-
-
-	cat("Confusion matrix...\n");
-	print(conf	);
-	cat("Normalized to accuracy in [0,1]...\n");
-	print(normConf);
-	cat("Medians output for first class...\n");
-	print(classAs);
-	cat("Medians output for second class...\n");
-	print(classBs);
+if (anyDuplicated(mat$time)) {
+    stop("A trial was predicted more than once")
 }
 
-cat("Accuracies per dataset: ", accuracies, "\n")
+if (any(abs(mat$time-original$time) > 0.002)) {
+    stop("Aggregated timestamps do not match calibration trials")
+}
 
-cat("Mean of accs: ", mean(accuracies), ", var ", var(accuracies), "\n")
+if (any(mat$target != original$target)) {
+    stop("Aggregated labels do not match calibration trials")
+}
 
-cat("Mean of confidences: ", mean(confidences), ", var " , var(confidences), "\n");
+message("All ", nrow(mat),
+        " calibration trials have exactly one prediction.")
 
-cat("Means of classifier outputs for first class: ", meansA, ", overall: ", mean(meansA), ", amplitude (first dataset only): ", max(classAs) - min(classAs),"\n");
-
-cat("Means of classifier output for second class: ", meansB, ", overall: ", mean(meansB), ", amplitude (first dataset only): ", max(classBs) - min(classBs), "\n");
-
-cat("Output metrics to. ", outputFile, "\n");
-fileConn<-file(outputFile)
-writeLines(c(
-    "<subject>", 
-    "<classA>",
-    as.character(mean(meansA)),
-    "</classA>",
-    "<classB>",
-    as.character(mean(meansB)),
-    "</classB>",
-    "<accuracy>",
-    as.character(mean(accuracies)),
-    "</accuracy>",
-    "<confidence>",
-    as.character(mean(confidences)),
-    "</confidence>",
-    # FIXME: will work only for last dataset...
-    "<classAamplitude>",
-    as.character(max(classAs) - min(classAs)),
-    "</classAamplitude>",
-    "<classBamplitude>",
-    as.character(max(classBs) - min(classBs)),
-    "</classBamplitude>",
-    "</subject>"
-), fileConn)
-close(fileConn)
-
+if(ncol(mat)!=5L || !nrow(mat) || !all(vapply(mat,is.numeric,logical(1))) || any(!is.finite(as.matrix(mat))) || any(!mat[[2]] %in% f$classes) || any(!mat[[3]] %in% f$classes) || any(mat[[5]]<=0) || any(mat[[4]]<0 | mat[[4]]>mat[[5]])) stop('Unexpected legacy vote format')
+conf <- table(factor(mat[[2]],levels=f$classes),factor(mat[[3]],levels=f$classes)); print(conf)
+med <- function(p,cl) as.numeric(XML::xmlValue(XML::xmlRoot(XML::xmlParse(file=p))[[cl]][['classification']]))
+a <- vapply(f$classoutputFiles,med,numeric(1),cl='classA'); b <- vapply(f$classoutputFiles,med,numeric(1),cl='classB')
+if(any(!is.finite(c(a,b)))) stop('Invalid class medians')
+values <- c(classA=mean(a),classB=mean(b),accuracy=sum(diag(conf))/sum(conf),confidence=mean(mat[[4]]/mat[[5]]),classAamplitude=diff(range(a)),classBamplitude=diff(range(b)))
+print(values)
+writeLines(c('<subject>',sprintf('<%s>%.16g</%s>',names(values),values,names(values)),'</subject>'),out)

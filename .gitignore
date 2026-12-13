@@ -2,6 +2,13 @@
 signals/
 *.cfg
 *.csv
-*.npz.openvibe-python/
+*.npz
 __pycache__/
 .openvibe-python/
+cross_valid/tests/
+cross_valid/real-eeg/
+
+# Temporary migration backups
+old/final-training-before-parameterization/
+old/r-before-parallelization/
+old/r-before-replay-validation/

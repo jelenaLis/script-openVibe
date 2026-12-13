@@ -81,7 +81,7 @@
 				</Attribute>
 				<Attribute>
 					<Identifier>(0x8d21ff41, 0xdf6afe7e)</Identifier>
-					<Value>${Player_ScenarioDirectory}/../../signals/real-eeg/frequencyBandSelected.cfg</Value>
+					<Value>${User_FrequencyConfig}</Value>
 				</Attribute>
 				<Attribute>
 					<Identifier>(0xc46b3d00, 0x3e0454e1)</Identifier>
@@ -285,7 +285,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Spatial filter configuration</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../signals/real-eeg/csp-spatial-filter.cfg</Value>
+					<Value>${User_CSPConfig}</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -477,7 +477,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Filename</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../signals/real-eeg/concatenated_training.gdf</Value>
+					<Value>${User_Signal}</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -539,7 +539,7 @@
 					<TypeIdentifier>(0x79a9edeb, 0x245d83fc)</TypeIdentifier>
 					<Name>Channel List</Name>
 					<DefaultValue>:</DefaultValue>
-					<Value>1:32</Value>
+					<Value>${User_EEGChannels}</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>

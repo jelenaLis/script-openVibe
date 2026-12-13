@@ -1,68 +1,199 @@
-# Runs openvibe on a previously generated crossvalidation folding
-# jtlindgren feb2015
+source("openvibe-common.R")
 
-# Clean memory
-#rm(list=ls())
-
-g_NoGui<-"--no-gui"; # set to empty ""  to see the GUI, good for debugging
-
-# adapt binary location to system
-switch (Sys.info()[['sysname']],
-    Windows= {
-        g_Designer<-"C:/Program Files/openvibe-2.2.0-64bit/openvibe-designer.cmd"
-    },
-    Linux  = {
-        g_Designer<-"ov-designer-2.2";
-    },
-    Darwin = {
-        g_Designer<-"ov-designer-2.2";
-    }
+# Load frequency configuration and fold definitions
+frequencyConfig <- file.path(
+    dataDir, "frequencyBandSelected.cfg"
 )
 
-#g_NoGui<-"";
+need(c(
+    file.path(cvDir, "fold_info.RData"),
+    frequencyConfig
+))
 
-g_TrainScenarios<-c("cross_mi-csp-2-train-CSP.xml", "cross_mi-csp-3-classifier-trainer.xml"); # can be any number of them, run in order of listing
-g_TestScenario<-"cross_mi-csp-5-replay.xml";
+load(file.path(cvDir, "fold_info.RData"))
 
-#### should be nothing to modify below this
+# EEG channel configuration
+channels <- Sys.getenv("OPENVIBE_EEG_CHANNELS")
 
-# load the folding
-fn<-sprintf("cross_valid/fold_info.RData");
-load(file=fn);
-		
-# crossvalidate
-for(dsetIdx in 1:length(folds))
-{	
-	for(foldIdx in 1:length(folds[[dsetIdx]]$trainFiles))
-	{
-		trainFile<-folds[[dsetIdx]]$trainFiles[foldIdx];
-		testFile<-folds[[dsetIdx]]$testFiles[foldIdx];
-		signalFile<-folds[[dsetIdx]]$signalFile;
-		modelFile<-folds[[dsetIdx]]$modelFiles[foldIdx];
-		predictionFile<-folds[[dsetIdx]]$predictionFiles[foldIdx];
-		classoutputFile<-folds[[dsetIdx]]$classoutputFiles[foldIdx];
-
-		
-		cat("Dataset# ", dsetIdx, ", signal [", signalFile, "] train [", trainFile, "] test [", testFile, "] output model [", modelFile, "]\n");
-
-		cat("Training fold ", foldIdx, " ...\n");
-		for(scenario in g_TrainScenarios)
-		{
-			cmd<-sprintf("\"%s\" -d User_Signal %s -d User_TrainFold %s -d User_Model %s --no-session-management %s --play-fast %s",
-				g_Designer, signalFile, trainFile, modelFile, g_NoGui, scenario);
-			cat(cmd,"\n"); flush.console();
-			system(cmd);
-			flush.console();
-		}
-		
-		cat("Testing fold ", foldIdx, " ...\n");
-		cmd<-sprintf("\"%s\" -d User_Signal %s -d User_TestFold %s -d User_Model %s -d User_Prediction %s -d Perf_File %s --no-session-management %s --play-fast %s",
-			g_Designer, signalFile, testFile, modelFile, predictionFile, classoutputFile, g_NoGui, g_TestScenario);
-		cat(cmd,"\n"); flush.console();
-		system(cmd);
-		flush.console();
-	}
+if (!nzchar(channels)) {
+    stop("Configure OPENVIBE_EEG_CHANNELS")
 }
 
-cat("Finished crossvalidating.\n");
+# Classification window configuration
+trialDuration <- 3
+windowDuration <- 1
+windowStride <- 0.0625
 
+expectedVotes <- floor(
+    (trialDuration - windowDuration) / windowStride
+) + 1L
+
+# Directory for individual OpenViBE logs
+logDir <- file.path(cvDir, "logs")
+
+dir.create(
+    logDir,
+    recursive = TRUE,
+    showWarnings = FALSE
+)
+
+# Process one complete cross-validation fold
+processFold <- function(f, i) {
+
+    startTime <- Sys.time()
+
+    tag <- sprintf("fold%02d", i)
+
+    message("\n=== STARTING FOLD ", i, " ===")
+
+    model <- f$modelFiles[i]
+
+    csp <- paste0(model, "_csp.cfg")
+    classifier <- paste0(model, "_classifier.xml")
+
+    need(c(
+        f$signalFile,
+        f$trainFiles[i],
+        f$testFiles[i]
+    ))
+
+    # Parameters shared by CSP and SVM training
+    vars <- list(
+        User_Signal = f$signalFile,
+        User_TrainFold = f$trainFiles[i],
+        User_Model = model,
+        User_FrequencyConfig = frequencyConfig,
+        User_EEGChannels = channels
+    )
+
+    # Stage 1: Train CSP
+    runOV(
+        "scenarios/cross-validation/01-train-CSP.xml",
+        vars,
+        outputs = csp,
+        logFile = file.path(
+            logDir, paste0(tag, "_csp.log")
+        )
+    )
+
+    # Stage 2: Train SVM
+    runOV(
+        "scenarios/cross-validation/02-train-classifier.xml",
+        vars,
+        outputs = classifier,
+        logFile = file.path(
+            logDir, paste0(tag, "_svm.log")
+        )
+    )
+
+    # Stage 3: Replay held-out trials
+    replayVars <- list(
+        User_Signal = f$signalFile,
+        User_TestFold = f$testFiles[i],
+        User_Model = model,
+        User_Prediction = f$predictionFiles[i],
+        Perf_File = f$classoutputFiles[i],
+        User_FrequencyConfig = frequencyConfig,
+        User_EEGChannels = channels
+    )
+
+    runOV(
+        "scenarios/cross-validation/03-replay.xml",
+        replayVars,
+        outputs = c(
+            f$predictionFiles[i],
+            f$classoutputFiles[i]
+        ),
+        replay = TRUE,
+
+        validator = function() {
+            validateReplay(
+                f$testFiles[i],
+                f$predictionFiles[i],
+                f$classoutputFiles[i],
+                classes = f$classes,
+                expectedVotes = expectedVotes
+            )
+        },
+
+        logFile = file.path(
+            logDir, paste0(tag, "_replay.log")
+        )
+    )
+
+    elapsed <- as.numeric(
+        difftime(Sys.time(), startTime, units = "secs")
+    )
+
+    message(
+        "=== FOLD ", i,
+        " COMPLETED in ",
+        round(elapsed, 1), " seconds ==="
+    )
+
+    return(TRUE)
+}
+
+# Execute independent folds in parallel
+for (f in folds) {
+
+    indices <- seq_along(f$trainFiles)
+
+    # Check all output paths before launching workers
+    fresh(c(
+        paste0(f$modelFiles, "_csp.cfg"),
+        paste0(f$modelFiles, "_classifier.xml"),
+        f$predictionFiles,
+        f$classoutputFiles
+    ))
+
+    tags <- sprintf("fold%02d", indices)
+
+    fresh(file.path(logDir, c(
+        paste0(tags, "_csp.log"),
+        paste0(tags, "_svm.log"),
+        paste0(tags, "_replay.log")
+    )))
+
+    workers <- getWorkers(length(indices))
+
+    results <- parallel::mclapply(
+        indices,
+
+        function(i) {
+
+            tryCatch(
+                processFold(f, i),
+
+                error = function(e) {
+
+                    message(
+                        "Fold ", i, " failed: ",
+                        conditionMessage(e)
+                    )
+
+                    return(FALSE)
+                }
+            )
+        },
+
+        mc.cores = workers,
+        mc.preschedule = FALSE
+    )
+
+    # Check that every fold completed successfully
+    successful <- vapply(
+        results,
+        function(x) identical(x, TRUE),
+        logical(1)
+    )
+
+    if (!all(successful)) {
+        stop(
+            "Failed folds: ",
+            paste(indices[!successful], collapse = ", ")
+        )
+    }
+}
+
+message("\nAll cross-validation folds completed.")
