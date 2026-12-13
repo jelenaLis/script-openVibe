@@ -26,34 +26,10 @@ if [[ "${1:-}" == "--participant" ]]; then
         exit 1
     fi
 
-    REGISTRY="${TUX3_PARTICIPANT_DIR:-$ROOT/signals/participants}"
-    EEG_ROOT="${TUX3_EEG_DIR:-$ROOT/signals/real-eeg}"
-
-    python3 - "$REGISTRY" "$PARTICIPANT" <<'CHECK'
-import sqlite3
-import sys
-from pathlib import Path
-
-database = Path(sys.argv[1]).resolve() / "participants.sqlite"
-pid = sys.argv[2]
-
-if not database.is_file():
-    raise SystemExit("ERROR: Participant registry not found")
-
-with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
-    row = db.execute(
-        "SELECT proposed_group, assigned_group FROM participants WHERE id=?",
-        (pid,)
-    ).fetchone()
-
-if row is None:
-    raise SystemExit("ERROR: Unknown participant")
-
-if any(value is not None for value in row):
-    raise SystemExit("ERROR: Participant already randomized")
-CHECK
-
-    export OPENVIBE_DATA_DIR="$EEG_ROOT/$PARTICIPANT/calibration"
+    if [[ "${1:-}" != --session || ! "${2:-}" =~ ^[1-9][0-9]*$ ]]; then echo "Session required"; exit 1; fi
+    SESSION="$2"; shift 2
+    OPENVIBE_DATA_DIR="$(scripts/shell/participant.sh session "$PARTICIPANT" "$SESSION")"
+    export OPENVIBE_DATA_DIR
     export OPENVIBE_CV_DIR="$OPENVIBE_DATA_DIR/cross_validation"
 
     if [[ ! -d "$OPENVIBE_DATA_DIR" ]]; then

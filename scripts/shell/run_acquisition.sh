@@ -7,13 +7,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 if [[ $# -lt 2 || "${1:-}" != "--participant" ]]; then
-    echo "Usage: $0 --participant ID [--plan]"
+    echo "Usage: $0 --participant ID --session N [--plan]"
     exit 1
 fi
 
 PARTICIPANT="$2"
 shift 2
 
+if [[ "${1:-}" != --session || ! "${2:-}" =~ ^[1-9][0-9]*$ ]]; then echo "Session required"; exit 1; fi
+SESSION="$2"; shift 2
 MODE="${1:-}"
 
 if [[ $# -gt 1 || ( -n "$MODE" && "$MODE" != "--plan" ) ]]; then
@@ -26,11 +28,8 @@ if [[ ! "$PARTICIPANT" =~ ^[A-Za-z0-9_-]+$ ]]; then
     exit 1
 fi
 
-REGISTRY="${TUX3_PARTICIPANT_DIR:-$ROOT/signals/participants}"
+CALIBRATION="$(scripts/shell/participant.sh session "$PARTICIPANT" "$SESSION")"
 EEG_ROOT="${TUX3_EEG_DIR:-$ROOT/signals/real-eeg}"
-
-CALIBRATION="$EEG_ROOT/$PARTICIPANT/calibration"
-
 # Prevent simultaneous managed acquisition sessions.
 if [[ "$MODE" != "--plan" ]]; then
     if [[ ! -d "$CALIBRATION" ]]; then
@@ -49,36 +48,18 @@ fi
 ORIGINAL="$ROOT/scenarios/real-eeg/01-calibration.xml"
 RUNTIME="$CALIBRATION/acquisition-runtime.xml"
 
-python3 - "$REGISTRY" "$PARTICIPANT" "$CALIBRATION" \
+python3 - "$PARTICIPANT" "$CALIBRATION" \
     "$ORIGINAL" "$RUNTIME" "$MODE" <<'PY'
-import sqlite3
 import sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
-registry, pid, calibration, original, runtime, mode = sys.argv[1:]
+pid, calibration, original, runtime, mode = sys.argv[1:]
 
-database = Path(registry).resolve() / "participants.sqlite"
 calibration = Path(calibration).resolve()
 original = Path(original).resolve()
 runtime = Path(runtime).resolve()
-
-if not database.is_file():
-    raise SystemExit("ERROR: Registry not found")
-
-with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
-    row = db.execute(
-        "SELECT proposed_group, assigned_group, scores "
-        "FROM participants WHERE id=?",
-        (pid,)
-    ).fetchone()
-
-if row is None:
-    raise SystemExit("ERROR: Unknown participant")
-
-if any(value is not None for value in row):
-    raise SystemExit("ERROR: Baseline already recorded or randomized")
 
 if not calibration.is_dir():
     raise SystemExit("ERROR: Calibration directory missing")

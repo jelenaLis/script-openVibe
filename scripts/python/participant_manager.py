@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """Tux3 development participant allocation manager (standard library only)."""
 import argparse
+import sys
 import hashlib
 import json
 import math
 import os
 import re
 import secrets
-import sqlite3
+import csv
+import fcntl
+import tempfile
+import shutil
+from personality import Personality
 import statistics
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
-from personality import Personality
 
 ROOT = Path(__file__).resolve().parents[2]
 os.umask(0o077)
@@ -22,6 +26,24 @@ def now():
 
 def dump(value):
     return json.dumps(value, sort_keys=True, allow_nan=False)
+
+def read_csv(path, fields=None):
+    if not path.exists(): return []
+    with path.open(newline='',encoding='utf-8-sig') as f:
+        reader=csv.DictReader(f)
+        if fields is not None and reader.fieldnames != fields: raise ValueError(f'Unexpected columns: {path}')
+        rows=list(reader)
+        if any(None in r or None in r.values() for r in rows): raise ValueError(f'Malformed CSV: {path}')
+        return rows
+
+def write_csv(path,fields,rows):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode='w',newline='',encoding='utf-8',dir=path.parent,delete=False) as f:
+        temp=Path(f.name)
+        try:
+            w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(rows); f.flush(); os.fsync(f.fileno()); os.replace(temp,path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 class Manager:
     def __init__(self, config, directory):
@@ -42,103 +64,50 @@ class Manager:
                 raise ValueError(f'Invalid covariate: {name}')
         self.digest = hashlib.sha256(dump(self.protocol).encode()).hexdigest()
         self.directory = Path(directory).resolve()
-
-        self.eeg_directory = Path(
-            os.environ.get(
-                'TUX3_EEG_DIR',
-                str(ROOT / 'signals/real-eeg')
-            )
-        ).resolve()
-
-        self.questionnaire_directory = Path(
-            os.environ.get(
-                'TUX3_QUESTIONNAIRE_DIR',
-                str(ROOT / 'signals/questionnaires')
-            )
-        ).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.directory / 'participants.sqlite', timeout=30)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute('PRAGMA foreign_keys=ON')
-        self.db.executescript('''
-        CREATE TABLE IF NOT EXISTS participants (
-          id TEXT PRIMARY KEY, created_at TEXT NOT NULL,
-          status TEXT NOT NULL DEFAULT 'REGISTERED', scores TEXT,
-          calibration_path TEXT, confidence REAL, proposed_group TEXT,
-          assigned_group TEXT, proposal TEXT, assigned_at TEXT, override_reason TEXT);
-        CREATE TABLE IF NOT EXISTS events (
-          id INTEGER PRIMARY KEY, participant_id TEXT NOT NULL REFERENCES participants(id),
-          timestamp TEXT NOT NULL, event TEXT NOT NULL, details TEXT);
-        CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        ''')
-        with self.db:
-            self.db.execute('INSERT OR IGNORE INTO metadata VALUES (?,?)', ('protocol_hash',self.digest))
-            if self.db.execute("SELECT value FROM metadata WHERE key='protocol_hash'").fetchone()[0] != self.digest:
-                raise ValueError('Protocol differs from existing registry; use a separate registry')
+        self.path = self.directory / 'participants.csv'
+        self.eeg_directory = Path(os.environ.get('TUX3_EEG_DIR', ROOT/'signals/real-eeg')).resolve()
+        self.questionnaire_directory = Path(os.environ.get('TUX3_QUESTIONNAIRE_DIR', ROOT/'signals/questionnaires')).resolve()
+        self.fields = ['participant_id','created_at','status',*self.cov,'confidence_session1','calibration_path','proposed_group','assigned_group','assigned_at','override_reason','proposal','protocol_hash','history']
+        self.fields[self.fields.index('cp')] = 'cp_session1'
+        self.lock = (self.directory/'.participants.lock').open('a')
+        fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.rows = read_csv(self.path, self.fields)
+        if len({r['participant_id'] for r in self.rows}) != len(self.rows): raise ValueError('Duplicate participant IDs')
+        if any(r['protocol_hash'] != self.digest for r in self.rows): raise ValueError('Protocol differs from registry')
 
-    def event(self, pid, event, details=None):
-        self.db.execute('INSERT INTO events(participant_id,timestamp,event,details) VALUES (?,?,?,?)', (pid,now(),event,dump(details or {})))
+    def save(self):
+        write_csv(self.path,self.fields,self.rows)
 
-    def get(self, pid):
-        row = self.db.execute('SELECT * FROM participants WHERE id=?',(pid,)).fetchone()
-        if row is None:
-            raise ValueError(f'Unknown participant: {pid}')
-        return dict(row)
+    def record(self,pid):
+        for r in self.rows:
+            if r['participant_id']==pid: return r
+        raise ValueError(f'Unknown participant: {pid}')
+
+    def get(self,pid):
+        r=self.record(pid)
+        scores={k:float(r['cp_session1' if k=='cp' else k]) for k in self.cov} if r['cp_session1'] else None
+        return dict(r,id=pid,scores=dump(scores) if scores is not None else None,confidence=float(r['confidence_session1']) if r['confidence_session1'] else None,proposed_group=r['proposed_group'] or None,assigned_group=r['assigned_group'] or None)
 
     def assigned(self):
-        return [dict(r) for r in self.db.execute('SELECT * FROM participants WHERE assigned_group IS NOT NULL ORDER BY assigned_at,id')]
+        return sorted([self.get(r['participant_id']) for r in self.rows if r['assigned_group']],key=lambda r:(r['assigned_at'],r['id']))
 
-    def register(self, pid):
-        if not re.fullmatch(r'[A-Za-z0-9_-]+',pid):
-            raise ValueError('Invalid participant identifier')
-        with self.db:
-            self.db.execute('INSERT INTO participants(id,created_at) VALUES (?,?)',(pid,now()))
-            for name in ('calibration','experiment'):
-                (self.eeg_directory / pid / name).mkdir(parents=True,exist_ok=True)
-            self.event(pid,'REGISTERED')
-        print(f'Registered {pid}')
-        print(f'EEG directory: {self.eeg_directory / pid}')
-        print(f'Registry: {self.directory / "participants.sqlite"}')
+    def event(self,pid,event,details=None):
+        r=self.record(pid); h=json.loads(r['history'] or '[]'); h.append(dict(timestamp=now(),event=event,details=details or {})); r['history']=dump(h)
+
+    def register(self,pid):
+        if not re.fullmatch(r'[A-Za-z0-9_-]+',pid): raise ValueError('Invalid participant identifier')
+        if any(r['participant_id']==pid for r in self.rows) or (self.eeg_directory/pid).exists(): raise ValueError('Participant already exists')
+        for name in ('calibration','experiment'): (self.eeg_directory/pid/'session-01'/name).mkdir(parents=True)
+        r=dict.fromkeys(self.fields,''); r.update(participant_id=pid,created_at=now(),status='REGISTERED',protocol_hash=self.digest); self.rows.append(r); self.event(pid,'REGISTERED'); self.save(); print(f'Registered {pid}')
 
     def scores(self,pid,path):
-        if self.get(pid)['proposed_group'] is not None:
-            raise ValueError('Baseline locked after randomization')
-        path = Path(path).resolve()
-        root = ET.parse(path).getroot()
-        cp, confidence = (float(root.findtext(k) or 'nan') for k in ('accuracy','confidence'))
-        if not all(math.isfinite(v) and 0 <= v <= 1 for v in (cp,confidence)):
-            raise ValueError('Invalid calibration metrics')
-        self.db.execute('BEGIN IMMEDIATE')
-
-        with self.db:
-            values = {
-                'cp': cp,
-                **self.personality.get(pid)
-            }
-
-            result = self.db.execute(
-                "UPDATE participants SET scores=?,confidence=?,"
-                "calibration_path=?,status='READY_FOR_ALLOCATION' "
-                "WHERE id=? AND proposed_group IS NULL",
-                (dump(values),confidence,str(path),pid)
-            )
-
-            if result.rowcount != 1:
-                raise ValueError('Baseline locked')
-
-            self.event(pid,'BASELINE_SCORES_SAVED',{
-                'scores':values,
-                'metrics_path':str(path),
-                'confidence':confidence
-            })
-
-        print(f'CP: {cp:.2%}; voting confidence: {confidence:.2%}')
-
-        for name,spec in self.cov.items():
-            if name != 'cp':
-                print(f"{spec['label']}: {values[name]:.2f}")
-
-        print('Baseline saved')
+        r=self.record(pid)
+        if r['proposed_group']: raise ValueError('Baseline locked')
+        values=self.personality.get(pid)
+        root=ET.parse(path).getroot(); cp,confidence=(float(root.findtext(k) or 'nan') for k in ('accuracy','confidence'))
+        if not all(math.isfinite(v) and 0<=v<=1 for v in (cp,confidence)): raise ValueError('Invalid calibration metrics')
+        r.update(cp_session1=str(cp),confidence_session1=str(confidence),calibration_path=str(Path(path).resolve()),status='READY_FOR_ALLOCATION'); self.event(pid,'BASELINE_SCORES_SAVED',dict(scores=dict(values,cp=cp),confidence=confidence)); self.save(); print(f'CP: {cp:.2%}; voting confidence: {confidence:.2%}')
 
     def project(self,rows,current,group):
         return rows + [dict(current,assigned_group=group)]
@@ -213,27 +182,17 @@ class Manager:
             print(f"{spec['label']:<30}"+''.join(f'{v:>12}' for v in vals))
 
     def propose(self,pid):
-        self.db.execute('BEGIN IMMEDIATE')
-        try:
-            current=self.get(pid)
-            if current['assigned_group'] is not None:
-                self.db.commit(); return current,None,None
-            if current['scores'] is None: raise ValueError('Baseline scores missing')
-            pending=self.db.execute('SELECT id FROM participants WHERE proposed_group IS NOT NULL AND assigned_group IS NULL AND id!=?',(pid,)).fetchone()
-            if pending: raise ValueError(f"Confirm pending assignment for {pending['id']} first")
-            rows=self.assigned()
-            if current['proposed_group'] is None:
-                scores,probs=self.probabilities(rows,current)
-                selected=secrets.SystemRandom().choices(self.groups,weights=[probs[g] for g in self.groups],k=1)[0]
-                proposal={'group':selected,'imbalance_scores':scores,'probabilities':probs,'protocol_hash':self.digest,'protocol_version':self.protocol['protocol_version'],'timestamp':now(),'baseline_scores':json.loads(current['scores']),'previous_assignments':[{'id':r['id'],'group':r['assigned_group'],'scores':json.loads(r['scores'])} for r in rows]}
-                self.db.execute("UPDATE participants SET proposed_group=?,proposal=?,status='AWAITING_APPROVAL' WHERE id=?",(selected,dump(proposal),pid))
-                self.event(pid,'RANDOMIZED_PROPOSAL',proposal)
-            else:
-                proposal=json.loads(current['proposal'])
-            self.db.commit()
-            return self.get(pid),rows,proposal
-        except BaseException:
-            self.db.rollback(); raise
+        current=self.get(pid)
+        if current['assigned_group']: return current,None,None
+        if current['scores'] is None: raise ValueError('Baseline scores missing')
+        if any(r['proposed_group'] and not r['assigned_group'] and r['participant_id']!=pid for r in self.rows): raise ValueError('Confirm pending assignment first')
+        rows=self.assigned(); r=self.record(pid)
+        if not r['proposed_group']:
+            scores,probs=self.probabilities(rows,current)
+            selected=secrets.SystemRandom().choices(self.groups,weights=[probs[g] for g in self.groups],k=1)[0]
+            proposal=dict(group=selected,imbalance_scores=scores,probabilities=probs,protocol_hash=self.digest,protocol_version=self.protocol['protocol_version'],timestamp=now(),baseline_scores=json.loads(current['scores']),previous_group_counts={g:sum(x['assigned_group']==g for x in rows) for g in self.groups})
+            r.update(proposed_group=selected,proposal=dump(proposal),status='AWAITING_APPROVAL'); self.event(pid,'RANDOMIZED_PROPOSAL',proposal); self.save()
+        return self.get(pid),rows,json.loads(r['proposal'])
 
     def allocate(self,pid):
         current,rows,proposal=self.propose(pid)
@@ -262,27 +221,45 @@ class Manager:
             self.stats(self.project(rows,current,final),'PROJECTED DISTRIBUTION AFTER OVERRIDE')
             if input(f'Confirm override to Group {final}? [y/N]: ').strip().lower()=='y': break
             final,reason=selected,None
-        with self.db:
-            result=self.db.execute("UPDATE participants SET assigned_group=?,assigned_at=?,override_reason=?,status='ALLOCATED' WHERE id=? AND assigned_group IS NULL AND proposed_group=?",(final,now(),reason,pid,selected))
-            if result.rowcount!=1: raise ValueError('Assignment already finalized')
-            self.event(pid,'MANUAL_OVERRIDE' if reason else 'ALLOCATION_APPROVED',{'proposed_group':selected,'assigned_group':final,'reason':reason})
-        print(f'ALLOCATION SAVED: {pid} → Group {final}')
+        r=self.record(pid); r.update(assigned_group=final,assigned_at=now(),override_reason=reason or '',status='ALLOCATED'); self.event(pid,'MANUAL_OVERRIDE' if reason else 'ALLOCATION_APPROVED',dict(proposed_group=selected,assigned_group=final,reason=reason)); self.save(); print(f'ALLOCATION SAVED: {pid} → Group {final}')
 
     def status(self,pid,status,reason):
-        with self.db:
-            row=self.get(pid)
-            if row['assigned_group'] is None: raise ValueError('Experimental status requires approved allocation')
-            self.db.execute('UPDATE participants SET status=? WHERE id=?',(status,pid))
-            self.event(pid,'STATUS_CHANGED',{'previous':row['status'],'status':status,'reason':reason})
-        print(f'{pid}: {status}')
+        r=self.record(pid)
+        if not r['assigned_group']: raise ValueError('Allocation required')
+        self.event(pid,'STATUS_CHANGED',dict(previous=r['status'],status=status,reason=reason)); r['status']=status; self.save()
+
+    def session(self,pid,session):
+        r=self.record(pid)
+        if session<1: raise ValueError('Invalid session')
+        if session==1 and (r['cp_session1'] or r['proposed_group']): raise ValueError('Baseline locked')
+        if session>1 and (not r['assigned_group'] or r['status'] not in ('ALLOCATED','IN_PROGRESS')): raise ValueError('Active allocation required')
+        path=self.eeg_directory/pid/f'session-{session:02d}'
+        for name in ('calibration','experiment'): (path/name).mkdir(parents=True,exist_ok=True)
+        print(path/'calibration')
+
+    def delete(self,pid):
+        r=self.record(pid); path=self.eeg_directory/pid
+        files=[]
+        for name in ('NASA-TLX.csv','EduFlow.csv'):
+            q=self.questionnaire_directory/name
+            if q.exists():
+                with q.open(newline='',encoding='utf-8-sig') as f: fields=csv.DictReader(f).fieldnames
+                if not fields or 'participant_id' not in fields: raise ValueError(f'Missing participant_id: {q}')
+                files.append((q,fields,[x for x in read_csv(q,fields) if x['participant_id']!=pid]))
+        print(f'Delete {pid} from {self.path}, {path}, and {[str(x[0]) for x in files]}')
+        if input(f'Type DELETE {pid} to confirm: ').strip().casefold() != f'DELETE {pid}'.casefold(): return
+        for q,fields,rows in files: write_csv(q,fields,rows)
+        if path.exists(): shutil.rmtree(path)
+        self.rows.remove(r); self.save(); print('Deleted active participant data; check backups and exports separately')
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config',default=str(ROOT/'config/allocation_protocol.json'))
-    parser.add_argument('--directory',default=os.environ.get('TUX3_PARTICIPANT_DIR',str(ROOT/'signals/participants')))
+    parser.add_argument('--directory',default=os.environ.get('TUX3_PARTICIPANT_DIR',str(ROOT/'signals')))
     commands=parser.add_subparsers(dest='command',required=True)
-    for name in ('register','scores','allocate','status'):
+    for name in ('register','scores','allocate','status','delete','session'):
         p=commands.add_parser(name); p.add_argument('participant')
+        if name=='session': p.add_argument('session',type=int)
         if name=='scores': p.add_argument('metrics', nargs='?')
         if name=='status':
             p.add_argument('status',choices=['ALLOCATED','IN_PROGRESS','COMPLETED','TECHNICAL_FAILURE','WITHDRAWN'])
@@ -317,7 +294,7 @@ def main():
                 calibration = (
                     manager.eeg_directory
                     / args.participant
-                    / 'calibration'
+                    / 'session-01' / 'calibration'
                 )
 
                 required = [
@@ -359,15 +336,17 @@ def main():
             elif action == 'export':
                 module.export()
 
+        elif args.command=='delete': manager.delete(args.participant)
+        elif args.command=='session': manager.session(args.participant,args.session)
         elif args.command=='allocate': manager.allocate(args.participant)
         elif args.command=='status': manager.status(args.participant,args.status,args.reason)
         else:
             rows=manager.assigned(); manager.history(rows); manager.stats(rows,'CURRENT GROUP DISTRIBUTION')
-    finally: manager.db.close()
+    finally: manager.lock.close()
 
 if __name__=='__main__':
     try: main()
     except (KeyboardInterrupt,EOFError):
         print('\nInterrupted. Saved proposals are preserved.'); raise SystemExit(130)
-    except (ValueError,KeyError,TypeError,sqlite3.Error,OSError,ET.ParseError) as error:
-        print(f'ERROR: {error}'); raise SystemExit(1)
+    except (ValueError,KeyError,TypeError,OSError,ET.ParseError) as error:
+        print(f'ERROR: {error}', file=sys.stderr); raise SystemExit(1)
