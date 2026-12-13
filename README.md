@@ -99,7 +99,7 @@ belonging to another participant or experiment.
 
 ## Starting an online run
 
-1. Launch Tux Racer with tux-bci.
+1. Launch Tux Racer using `./launch_bci.sh` from the Tux Racer source repository, or `tux-bci` if the optional Bash alias is configured.
 2. Leave Tux Racer in the menu.
 3. Open and start the appropriate OpenViBE scenario.
 4. Wait for "Connected to: Tuxracer channels: 1".
@@ -116,7 +116,7 @@ commands.
 If this happens, stop and restart the OpenViBE
 scenario after launching Tux Racer.
 
-The tux-bci launcher must enable the hyperplane LSL
+The BCI launcher must enable the hyperplane LSL
 input stream and Tux Racer stimulation markers.
 
 ## Feedback bias configuration
