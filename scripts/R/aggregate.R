@@ -1,4 +1,4 @@
-source('openvibe-common.R')
+source('scripts/R/openvibe-common.R')
 if(!requireNamespace('XML',quietly=TRUE)) stop('Install R package XML')
 need(file.path(cvDir,'fold_info.RData')); load(file.path(cvDir,'fold_info.RData'))
 if(length(folds)!=1L) stop('Expected one participant')

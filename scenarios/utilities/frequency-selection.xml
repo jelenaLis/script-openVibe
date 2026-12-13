@@ -127,7 +127,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../frequencyBandSelection.py</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/python/frequencyBandSelection.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>

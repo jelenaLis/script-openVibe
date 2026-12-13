@@ -606,7 +606,7 @@
 				</Attribute>
 				<Attribute>
 					<Identifier>(0x8d21ff41, 0xdf6afe7e)</Identifier>
-					<Value>${Player_ScenarioDirectory}/../../acticap_channels_name.cfg</Value>
+					<Value>${Player_ScenarioDirectory}/../../config/acticap_channels_name.cfg</Value>
 				</Attribute>
 				<Attribute>
 					<Identifier>(0xc80ce8af, 0xf699f813)</Identifier>

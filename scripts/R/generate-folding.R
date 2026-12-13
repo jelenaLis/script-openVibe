@@ -1,4 +1,4 @@
-source('openvibe-common.R')
+source('scripts/R/openvibe-common.R')
 nFolds <- 5L; set.seed(42)
 classes <- c(769,770)
 labelFile <- file.path(dataDir,'concatenated_training.csv')

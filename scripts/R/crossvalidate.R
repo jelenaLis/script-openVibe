@@ -1,4 +1,4 @@
-source("openvibe-common.R")
+source("scripts/R/openvibe-common.R")
 
 # Load frequency configuration and fold definitions
 frequencyConfig <- file.path(

@@ -586,7 +586,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../synthetic_mi_tux.py</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/python/synthetic_mi_tux.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 			</Settings>
@@ -922,7 +922,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${__volatile_ScenarioDir}/../../python_lsl_stims.py</Value>
+					<Value>${__volatile_ScenarioDir}/../../scripts/python/python_lsl_stims.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -1595,7 +1595,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../ov_bias_adapt_classifier_vidaurre.py</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/python/ov_bias_adapt_classifier_vidaurre.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>

@@ -22,7 +22,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../openvibe_runtime_check.py</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/python/openvibe_runtime_check.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 			</Settings>

@@ -1,4 +1,4 @@
-# TuxFlow BCI Experiment — Modern Implementation
+# Tux3 — TuxFlow BCI Experiment
 
 This branch migrates the original TuxFlow experimental
 pipeline to OpenViBE 3.6 and a modern version of
@@ -80,7 +80,7 @@ appropriately.
 - Simulated mu activity between 10 and 14 Hz
 - Contralateral ERD at C3 and C4
 - Motor imagery state controlled by Tux Racer markers
-- Implemented in synthetic_mi_tux.py
+- Implemented in scripts/python/synthetic_mi_tux.py
 
 Synthetic recordings are intended for technical validation,
 not for evaluating human BCI performance.
@@ -201,7 +201,7 @@ Run`mi-csp-0-signal-monitoring.xml` -- also possible check impedance through Ope
 
 Acquisition: launch tux, launch scenario `mi-csp-1-acquisition.xml` until end circuit. Two times.
 
-Concatenation: run `concatenate.R` (cd to script directory first)
+Concatenation: run `scripts/R/concatenate.R` (cd to script directory first)
 
 Select frequency: scenario `mi-csp-1bis-frequencyBandSelection.xml`
 
@@ -211,7 +211,7 @@ NB: most of the code is takef from http://openvibe.inria.fr/tutorial-how-to-cros
 
 Requires "XML" library installed on R.
 
-Run `extract-labels.R`, `generate-folding.R`, `crossvalidate.R`, `aggregate.R`.
+Run `scripts/R/extract-labels.R`, `scripts/R/generate-folding.R`, `scripts/R/crossvalidate.R`, `scripts/R/aggregate.R`.
 
 ## Machine learning
 
@@ -253,8 +253,8 @@ Taken from classical motor imagery scenarios, also contribution from Jussi Lindg
 
 ### pyhton files used within scenarios
 
-* python_lsl_stims.py: python box to retrieve stimulation from tux through LSL
-* ov_bias_adapt_classifier_vidaurre.py: center output between run, bias depending of conditions, enable / disable classifier output in order to limit tux movements
+* scripts/python/python_lsl_stims.py: python box to retrieve stimulation from tux through LSL
+* scripts/python/ov_bias_adapt_classifier_vidaurre.py: center output between run, bias depending of conditions, enable / disable classifier output in order to limit tux movements
 
 ## Folders
 

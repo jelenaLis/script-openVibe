@@ -1,4 +1,4 @@
-source('openvibe-common.R')
+source('scripts/R/openvibe-common.R')
 inputs <- sort(list.files(dataDir,pattern='^motor-imagery-csp-1-acquisition-.*_EEG\\.gdf$',full.names=TRUE))
 if(length(inputs)!=2L) stop('Expected exactly two calibration EEG recordings in ',dataDir)
 out <- file.path(dataDir,'concatenated_training.gdf')

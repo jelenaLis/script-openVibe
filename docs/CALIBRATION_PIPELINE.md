@@ -16,15 +16,15 @@
 
 Automatic selection:
 
-    OPENVIBE_CV_WORKERS=auto Rscript crossvalidate.R
+    OPENVIBE_CV_WORKERS=auto Rscript scripts/R/crossvalidate.R
 
 Manual selection:
 
-    OPENVIBE_CV_WORKERS=3 Rscript crossvalidate.R
+    OPENVIBE_CV_WORKERS=3 Rscript scripts/R/crossvalidate.R
 
 Sequential execution:
 
-    OPENVIBE_CV_WORKERS=1 Rscript crossvalidate.R
+    OPENVIBE_CV_WORKERS=1 Rscript scripts/R/crossvalidate.R
 
 Automatic selection considers physical CPU cores,
 available RAM and the number of folds.

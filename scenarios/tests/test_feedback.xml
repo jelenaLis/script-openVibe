@@ -67,7 +67,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${__volatile_ScenarioDir}/../../python_control_GUI_mono.py</Value>
+					<Value>${__volatile_ScenarioDir}/../../scripts/python/python_control_GUI_mono.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -306,7 +306,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../ov_bias_adapt_classifier_vidaurre.py</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/python/ov_bias_adapt_classifier_vidaurre.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -523,7 +523,7 @@
 					<TypeIdentifier>(0x330306dd, 0x74a95f98)</TypeIdentifier>
 					<Name>Filename</Name>
 					<DefaultValue>${Path_Data}/plugins/stimulation/simple-keyboard-to-stimulations.txt</DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../graz_keyboard_to_stimulations.txt</Value>
+					<Value>${Player_ScenarioDirectory}/../../config/graz_keyboard_to_stimulations.txt</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 			</Settings>

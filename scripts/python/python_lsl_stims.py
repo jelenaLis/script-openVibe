@@ -9,7 +9,8 @@ from pathlib import Path
 script_path = Path(sys._getframe().f_code.co_filename).resolve()
 
 # Locate the repository-local Python dependencies.
-dependency_dir = script_path.parent / ".openvibe-python"
+repository_root = script_path.parents[2]
+dependency_dir = repository_root / ".openvibe-python"
 
 if dependency_dir.is_dir():
     sys.path.insert(0, str(dependency_dir))

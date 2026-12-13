@@ -27,7 +27,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Lua Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../motor-imagery-bci-epoch-selector.lua</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/lua/motor-imagery-bci-epoch-selector.lua</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -113,7 +113,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Lua Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../vote.lua</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/lua/vote.lua</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -1508,7 +1508,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../ov_bias_adapt_classifier_vidaurre.py</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/python/ov_bias_adapt_classifier_vidaurre.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>

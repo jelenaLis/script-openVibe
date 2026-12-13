@@ -1090,7 +1090,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${__volatile_ScenarioDir}/../../python_lsl_stims.py</Value>
+					<Value>${__volatile_ScenarioDir}/../../scripts/python/python_lsl_stims.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
@@ -1297,7 +1297,7 @@
 				</Attribute>
 				<Attribute>
 					<Identifier>(0x8d21ff41, 0xdf6afe7e)</Identifier>
-					<Value>${Player_ScenarioDirectory}/../../acticap_channels_name.cfg</Value>
+					<Value>${Player_ScenarioDirectory}/../../config/acticap_channels_name.cfg</Value>
 				</Attribute>
 				<Attribute>
 					<Identifier>(0xc80ce8af, 0xf699f813)</Identifier>
@@ -2067,7 +2067,7 @@
 					<TypeIdentifier>(0xb0d0db45, 0x49cbc34a)</TypeIdentifier>
 					<Name>Script</Name>
 					<DefaultValue></DefaultValue>
-					<Value>${Player_ScenarioDirectory}/../../ov_bias_adapt_classifier_vidaurre.py</Value>
+					<Value>${Player_ScenarioDirectory}/../../scripts/python/ov_bias_adapt_classifier_vidaurre.py</Value>
 					<Modifiability>false</Modifiability>
 				</Setting>
 				<Setting>
